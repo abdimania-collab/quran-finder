@@ -50,7 +50,6 @@ function resetButton() {
   micBtn.textContent = '🎤 Start Listening';
 }
 
-// Manual text search triggers
 searchBtn.addEventListener('click', () => {
   const query = textInput.value.trim();
   if (query) {
@@ -64,7 +63,6 @@ textInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') searchBtn.click();
 });
 
-// Update all active audio players when Qari changes
 qariSelect.addEventListener('change', () => {
   const selectedQari = qariSelect.value;
   document.querySelectorAll('.result-card').forEach((card) => {
@@ -85,6 +83,15 @@ function normalizeArabic(text) {
     .replace(/ئ/g, 'ء')
     .replace(/ة/g, 'ه')
     .trim();
+}
+
+function scoreMatch(verseText, queryWords, isArabic) {
+  const cleanVerse = isArabic ? normalizeArabic(verseText) : verseText.toLowerCase();
+  let score = 0;
+  queryWords.forEach((word) => {
+    if (cleanVerse.includes(word)) score += 1;
+  });
+  return score;
 }
 
 async function queryApi(searchPhrase, edition) {
@@ -158,7 +165,7 @@ async function navigateAyah(card, delta) {
 async function findAyahs(query) {
   try {
     const isArabic = /[\u0600-\u06FF]/.test(query);
-    const cleanQuery = isArabic ? normalizeArabic(query) : query.trim();
+    const cleanQuery = isArabic ? normalizeArabic(query) : query.trim().toLowerCase();
     const edition = isArabic ? 'quran-simple-clean' : 'en.sahih';
 
     let allMatches = await queryApi(cleanQuery, edition);
@@ -180,6 +187,9 @@ async function findAyahs(query) {
     }
 
     if (allMatches.length > 0) {
+      const queryWords = cleanQuery.split(/\s+/).filter(w => w.length > 1);
+      allMatches.sort((a, b) => scoreMatch(b.text, queryWords, isArabic) - scoreMatch(a.text, queryWords, isArabic));
+
       const topMatches = allMatches.slice(0, 10);
 
       const cardsData = await Promise.all(
@@ -195,9 +205,9 @@ async function findAyahs(query) {
       });
 
       const totalCount = allMatches.length;
-      const prefix = usedFallback ? 'Closest match' : 'Found';
+      const prefix = usedFallback ? 'Best match first — found' : 'Found';
       statusDiv.textContent = totalCount > 10
-        ? `${prefix}: showing top 10 of ${totalCount} verses:`
+        ? `${prefix} top 10 of ${totalCount} verses:`
         : `${prefix} ${totalCount} matching verse${totalCount > 1 ? 's' : ''}:`;
     } else {
       statusDiv.textContent = `Couldn't find a match for "${query}". Try different keywords.`;
