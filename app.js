@@ -48,9 +48,9 @@ function resetButton() {
 
 function normalizeArabic(text) {
   return text
-    .replace(/[\u064B-\u065F\u0670]/g, '') // remove tashkeel/diacritics
-    .replace(/[أإآ]/g, 'ا')                // normalize alef variants
-    .replace(/ى/g, 'ي')                    // normalize alef maqsura
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
     .replace(/ؤ/g, 'ء')
     .replace(/ئ/g, 'ء')
     .trim();
@@ -59,8 +59,14 @@ function normalizeArabic(text) {
 async function findAyah(query) {
   try {
     const cleanQuery = normalizeArabic(query);
-    const url = `https://alquran.cloud{encodeURIComponent(cleanQuery)}/all/quran-simple-clean`;
-    const response = await fetch(url);
+    const searchUrl = 'https://alquran.cloud' + encodeURIComponent(cleanQuery) + '/all/quran-simple-clean';
+    const response = await fetch(searchUrl);
+
+    if (response.status === 404) {
+      statusDiv.textContent = `Heard "${query}", couldn't find exact match. Try reciting 4–6 words.`;
+      return;
+    }
+
     const data = await response.json();
 
     if (data.code === 200 && data.data && data.data.matches.length > 0) {
@@ -68,7 +74,8 @@ async function findAyah(query) {
       const surahNum = match.surah.number;
       const ayahNum = match.numberInSurah;
 
-      const transRes = await fetch(`https://alquran.cloud{surahNum}:${ayahNum}/en.sahih`);
+      const transUrl = 'https://alquran.cloud' + surahNum + ':' + ayahNum + '/en.sahih';
+      const transRes = await fetch(transUrl);
       const transData = await transRes.json();
 
       surahMeta.textContent = `${match.surah.englishName} (${surahNum}:${ayahNum})`;
@@ -80,6 +87,6 @@ async function findAyah(query) {
       statusDiv.textContent = `Heard "${query}", couldn't find exact match. Try reciting 4–6 words.`;
     }
   } catch (error) {
-    statusDiv.textContent = 'Network error while searching.';
+    statusDiv.textContent = 'Error details: ' + error.message;
   }
 }
