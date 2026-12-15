@@ -46,13 +46,24 @@ function resetButton() {
   micBtn.textContent = '🎤 Start Listening';
 }
 
+function normalizeArabic(text) {
+  return text
+    .replace(/[\u064B-\u065F\u0670]/g, '') // remove tashkeel/diacritics
+    .replace(/[أإآ]/g, 'ا')                // normalize alef variants
+    .replace(/ى/g, 'ي')                    // normalize alef maqsura
+    .replace(/ؤ/g, 'ء')
+    .replace(/ئ/g, 'ء')
+    .trim();
+}
+
 async function findAyah(query) {
   try {
-    const url = `https://alquran.cloud{encodeURIComponent(query)}/all/quran-simple-clean`;
+    const cleanQuery = normalizeArabic(query);
+    const url = `https://alquran.cloud{encodeURIComponent(cleanQuery)}/all/quran-simple-clean`;
     const response = await fetch(url);
     const data = await response.json();
 
-    if (data.code === 200 && data.data.matches.length > 0) {
+    if (data.code === 200 && data.data && data.data.matches.length > 0) {
       const match = data.data.matches[0];
       const surahNum = match.surah.number;
       const ayahNum = match.numberInSurah;
