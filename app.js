@@ -1,11 +1,17 @@
 const micBtn = document.getElementById('micBtn');
+const textInput = document.getElementById('textInput');
+const searchBtn = document.getElementById('searchBtn');
+const qariSelect = document.getElementById('qariSelect');
 const statusDiv = document.getElementById('status');
 const resultsContainer = document.getElementById('resultsContainer');
+
+const apiBase = ['https:/', 'api.alquran.cloud', 'v1'].join('/');
+const audioCdn = ['https:/', 'cdn.islamic.network', 'quran', 'audio', '128'].join('/');
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 if (!SpeechRecognition) {
-  statusDiv.textContent = "Please open this link in Google Chrome on your Android phone.";
+  statusDiv.textContent = "Voice search unavailable in this browser — use the text search bar above.";
   micBtn.disabled = true;
 } else {
   const recognition = new SpeechRecognition();
@@ -23,6 +29,7 @@ if (!SpeechRecognition) {
 
   recognition.onresult = async (event) => {
     const spokenWords = event.results[0][0].transcript;
+    textInput.value = spokenWords;
     statusDiv.textContent = `Heard: "${spokenWords}" — Searching...`;
     await findAyahs(spokenWords);
   };
@@ -43,6 +50,32 @@ function resetButton() {
   micBtn.textContent = '🎤 Start Listening';
 }
 
+// Manual text search triggers
+searchBtn.addEventListener('click', () => {
+  const query = textInput.value.trim();
+  if (query) {
+    statusDiv.textContent = `Searching for "${query}"...`;
+    resultsContainer.innerHTML = '';
+    findAyahs(query);
+  }
+});
+
+textInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') searchBtn.click();
+});
+
+// Update all active audio players when Qari changes
+qariSelect.addEventListener('change', () => {
+  const selectedQari = qariSelect.value;
+  document.querySelectorAll('.result-card').forEach((card) => {
+    const globalAyah = card.dataset.globalAyah;
+    const audioEl = card.querySelector('audio');
+    if (globalAyah && audioEl) {
+      audioEl.src = `${audioCdn}/${selectedQari}/${globalAyah}.mp3`;
+    }
+  });
+});
+
 function normalizeArabic(text) {
   return text
     .replace(/[\u064B-\u065F\u0670]/g, '')
@@ -54,30 +87,89 @@ function normalizeArabic(text) {
     .trim();
 }
 
-async function queryApi(searchPhrase, apiBase) {
-  const searchUrl = `${apiBase}/search/${encodeURIComponent(searchPhrase)}/all/quran-simple-clean`;
+async function queryApi(searchPhrase, edition) {
+  const searchUrl = `${apiBase}/search/${encodeURIComponent(searchPhrase)}/all/${edition}`;
   const response = await fetch(searchUrl);
   if (response.status === 404) return [];
   const data = await response.json();
   return (data.code === 200 && data.data && data.data.matches) ? data.data.matches : [];
 }
 
+async function fetchAyahDetails(reference) {
+  const url = `${apiBase}/ayah/${reference}/editions/quran-simple-clean,en.sahih`;
+  const res = await fetch(url);
+  const data = await res.json();
+  if (data.code === 200 && data.data && data.data.length === 2) {
+    const ar = data.data[0];
+    const en = data.data[1];
+    return {
+      globalNumber: ar.number,
+      surahName: ar.surah.englishName,
+      surahNum: ar.surah.number,
+      ayahNum: ar.numberInSurah,
+      totalAyahs: ar.surah.numberOfAyahs,
+      arabic: ar.text,
+      english: en.text
+    };
+  }
+  return null;
+}
+
+function renderCardContent(card, item) {
+  const selectedQari = qariSelect.value;
+  card.dataset.globalAyah = item.globalNumber;
+  card.dataset.surahNum = item.surahNum;
+  card.dataset.ayahNum = item.ayahNum;
+  card.dataset.totalAyahs = item.totalAyahs;
+
+  card.innerHTML = `
+    <div class="card-header">
+      <div class="surah-meta">${item.surahName} (${item.surahNum}:${item.ayahNum})</div>
+      <div class="nav-btns">
+        <button class="nav-btn prev-btn" ${item.ayahNum <= 1 ? 'disabled' : ''}>← Prev</button>
+        <button class="nav-btn next-btn" ${item.ayahNum >= item.totalAyahs ? 'disabled' : ''}>Next →</button>
+      </div>
+    </div>
+    <p class="arabic-text" dir="rtl">${item.arabic}</p>
+    <p class="english-text">${item.english}</p>
+    <audio controls preload="none" src="${audioCdn}/${selectedQari}/${item.globalNumber}.mp3"></audio>
+  `;
+
+  card.querySelector('.prev-btn').addEventListener('click', () => navigateAyah(card, -1));
+  card.querySelector('.next-btn').addEventListener('click', () => navigateAyah(card, 1));
+}
+
+async function navigateAyah(card, delta) {
+  const surahNum = parseInt(card.dataset.surahNum, 10);
+  const targetAyah = parseInt(card.dataset.ayahNum, 10) + delta;
+  const totalAyahs = parseInt(card.dataset.totalAyahs, 10);
+
+  if (targetAyah < 1 || targetAyah > totalAyahs) return;
+
+  const metaEl = card.querySelector('.surah-meta');
+  metaEl.textContent = 'Loading...';
+
+  const updated = await fetchAyahDetails(`${surahNum}:${targetAyah}`);
+  if (updated) {
+    renderCardContent(card, updated);
+  }
+}
+
 async function findAyahs(query) {
   try {
-    const cleanQuery = normalizeArabic(query);
-    const apiBase = ['https:/', 'api.alquran.cloud', 'v1'].join('/');
-    const audioBase = ['https:/', 'cdn.islamic.network', 'quran', 'audio', '128', 'ar.alafasy'].join('/');
+    const isArabic = /[\u0600-\u06FF]/.test(query);
+    const cleanQuery = isArabic ? normalizeArabic(query) : query.trim();
+    const edition = isArabic ? 'quran-simple-clean' : 'en.sahih';
 
-    let allMatches = await queryApi(cleanQuery, apiBase);
+    let allMatches = await queryApi(cleanQuery, edition);
     let usedFallback = false;
 
-    // Fallback: if full phrase fails, try shorter 3-word and 2-word chunks
     if (allMatches.length === 0) {
       const words = cleanQuery.split(/\s+/).filter(w => w.length > 2);
       for (let size = 3; size >= 2 && allMatches.length === 0; size--) {
         for (let i = 0; i <= words.length - size; i++) {
           const chunk = words.slice(i, i + size).join(' ');
-          const chunkMatches = await queryApi(chunk, apiBase);
+          const chunkMatches = await queryApi(chunk, edition);
           if (chunkMatches.length > 0) {
             allMatches = chunkMatches;
             usedFallback = true;
@@ -91,32 +183,14 @@ async function findAyahs(query) {
       const topMatches = allMatches.slice(0, 10);
 
       const cardsData = await Promise.all(
-        topMatches.map(async (match) => {
-          const surahNum = match.surah.number;
-          const ayahNum = match.numberInSurah;
-          const transUrl = `${apiBase}/ayah/${surahNum}:${ayahNum}/en.sahih`;
-          const transRes = await fetch(transUrl);
-          const transData = await transRes.json();
-
-          return {
-            meta: `${match.surah.englishName} (${surahNum}:${ayahNum})`,
-            arabic: match.text,
-            english: transData.data.text,
-            audioUrl: `${audioBase}/${match.number}.mp3`
-          };
-        })
+        topMatches.map((match) => fetchAyahDetails(`${match.surah.number}:${match.numberInSurah}`))
       );
 
       resultsContainer.innerHTML = '';
-      cardsData.forEach((item) => {
+      cardsData.filter(Boolean).forEach((item) => {
         const card = document.createElement('div');
         card.className = 'result-card';
-        card.innerHTML = `
-          <div class="surah-meta">${item.meta}</div>
-          <p class="arabic-text" dir="rtl">${item.arabic}</p>
-          <p class="english-text">${item.english}</p>
-          <audio controls preload="none" src="${item.audioUrl}"></audio>
-        `;
+        renderCardContent(card, item);
         resultsContainer.appendChild(card);
       });
 
@@ -126,7 +200,7 @@ async function findAyahs(query) {
         ? `${prefix}: showing top 10 of ${totalCount} verses:`
         : `${prefix} ${totalCount} matching verse${totalCount > 1 ? 's' : ''}:`;
     } else {
-      statusDiv.textContent = `Heard "${query}", couldn't find a match. Try reciting 4–6 words clearly.`;
+      statusDiv.textContent = `Couldn't find a match for "${query}". Try different keywords.`;
     }
   } catch (error) {
     statusDiv.textContent = 'Error details: ' + error.message;
