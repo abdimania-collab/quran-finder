@@ -1,227 +1,251 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quran Finder</title>
-  <style>
-    :root {
-      --bg: #f9fafb;
-      --card-bg: #ffffff;
-      --text: #111827;
-      --subtext: #374151;
-      --muted: #6b7280;
-      --accent: #047857;
-      --accent-soft: #ecfdf5;
-      --accent-border: #a7f3d0;
-      --border: #d1d5db;
-    }
-    body.dark {
-      --bg: #0f172a;
-      --card-bg: #1e293b;
-      --text: #f8fafc;
-      --subtext: #cbd5e1;
-      --muted: #94a3b8;
-      --accent: #10b981;
-      --accent-soft: #064e3b;
-      --accent-border: #065f46;
-      --border: #334155;
-    }
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      max-width: 600px;
-      margin: 24px auto;
-      padding: 0 16px 40px;
-      text-align: center;
-      background: var(--bg);
-      color: var(--text);
-      transition: background 0.2s, color 0.2s;
-    }
-    .top-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-    }
-    h1 {
-      margin: 0;
-      font-size: 26px;
-    }
-    .theme-btn {
-      background: var(--card-bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 6px 12px;
-      font-size: 13px;
-      border-radius: 999px;
-      cursor: pointer;
-    }
-    .controls-box {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      align-items: center;
-      margin-bottom: 16px;
-    }
-    button.primary-btn {
-      background: #047857;
-      color: white;
-      border: none;
-      padding: 14px 28px;
-      font-size: 16px;
-      border-radius: 999px;
-      cursor: pointer;
-      width: 100%;
-      max-width: 280px;
-    }
-    button.listening {
-      background: #dc2626;
-    }
-    .search-row {
-      display: flex;
-      gap: 8px;
-      width: 100%;
-    }
-    .search-row input {
-      flex: 1;
-      padding: 10px 14px;
-      font-size: 16px;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      background: var(--card-bg);
-      color: var(--text);
-      outline: none;
-    }
-    .search-row input:focus {
-      border-color: var(--accent);
-    }
-    .search-row button {
-      background: #047857;
-      color: white;
-      border: none;
-      padding: 10px 18px;
-      font-size: 15px;
-      border-radius: 999px;
-      cursor: pointer;
-    }
-    .qari-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      font-size: 14px;
-      color: var(--subtext);
-    }
-    select {
-      padding: 6px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--card-bg);
-      font-size: 14px;
-      color: var(--text);
-    }
-    #status {
-      margin: 12px 0;
-      color: var(--muted);
-      font-size: 14px;
-    }
-    #resultsContainer {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      margin-top: 16px;
-    }
-    .result-card {
-      padding: 18px;
-      background: var(--card-bg);
-      border-radius: 12px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-      text-align: left;
-    }
-    .card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 10px;
-      gap: 8px;
-    }
-    .surah-meta {
-      font-weight: 600;
-      color: var(--accent);
-      font-size: 15px;
-    }
-    .sub-meta {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-    .nav-btns {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-    .nav-btn {
-      background: var(--accent-soft);
-      color: var(--accent);
-      border: 1px solid var(--accent-border);
-      padding: 4px 9px;
-      font-size: 12px;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-    .nav-btn:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-    .arabic-text {
-      font-size: 25px;
-      line-height: 1.8;
-      text-align: right;
-      margin: 10px 0;
-      color: var(--text);
-    }
-    .english-text {
-      font-size: 15px;
-      line-height: 1.6;
-      color: var(--subtext);
-      margin-bottom: 12px;
-    }
-    audio {
-      width: 100%;
-      height: 36px;
-      margin-top: 4px;
-    }
-  </style>
-</head>
-<body>
-  <div class="top-bar">
-    <h1>Quran Finder</h1>
-    <button id="themeBtn" class="theme-btn">🌙 Dark</button>
-  </div>
+const micBtn = document.getElementById('micBtn');
+const textInput = document.getElementById('textInput');
+const searchBtn = document.getElementById('searchBtn');
+const qariSelect = document.getElementById('qariSelect');
+const themeBtn = document.getElementById('themeBtn');
+const statusDiv = document.getElementById('status');
+const resultsContainer = document.getElementById('resultsContainer');
 
-  <div class="controls-box">
-    <button id="micBtn" class="primary-btn">🎤 Start Listening</button>
+const apiBase = ['https:/', 'api.alquran.cloud', 'v1'].join('/');
+const audioCdn = ['https:/', 'cdn.islamic.network', 'quran', 'audio', '128'].join('/');
 
-    <div class="search-row">
-      <input type="text" id="textInput" placeholder="Type Arabic or English words..." />
-      <button id="searchBtn">Search</button>
+// Dark mode initialization & toggle
+if (localStorage.getItem('quranFinderTheme') === 'dark') {
+  document.body.classList.add('dark');
+  themeBtn.textContent = '☀️ Light';
+}
+
+themeBtn.addEventListener('click', () => {
+  const isDark = document.body.classList.toggle('dark');
+  themeBtn.textContent = isDark ? '☀️ Light' : '🌙 Dark';
+  localStorage.setItem('quranFinderTheme', isDark ? 'dark' : 'light');
+});
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+if (!SpeechRecognition) {
+  statusDiv.textContent = "Voice search unavailable in this browser — use the text search bar above.";
+  micBtn.disabled = true;
+} else {
+  const recognition = new SpeechRecognition();
+  recognition.lang = 'ar-SA';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  micBtn.addEventListener('click', () => {
+    recognition.start();
+    micBtn.classList.add('listening');
+    micBtn.textContent = '🛑 Listening...';
+    statusDiv.textContent = 'Recite clearly into your phone mic...';
+    resultsContainer.innerHTML = '';
+  });
+
+  recognition.onresult = async (event) => {
+    const spokenWords = event.results[0][0].transcript;
+    textInput.value = spokenWords;
+    statusDiv.textContent = `Heard: "${spokenWords}" — Searching...`;
+    await findAyahs(spokenWords);
+  };
+
+  recognition.onspeechend = () => {
+    recognition.stop();
+    resetButton();
+  };
+
+  recognition.onerror = (event) => {
+    statusDiv.textContent = `Error: ${event.error}. Make sure Chrome has microphone permission.`;
+    resetButton();
+  };
+}
+
+function resetButton() {
+  micBtn.classList.remove('listening');
+  micBtn.textContent = '🎤 Start Listening';
+}
+
+searchBtn.addEventListener('click', () => {
+  const query = textInput.value.trim();
+  if (query) {
+    statusDiv.textContent = `Searching for "${query}"...`;
+    resultsContainer.innerHTML = '';
+    findAyahs(query);
+  }
+});
+
+textInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') searchBtn.click();
+});
+
+qariSelect.addEventListener('change', () => {
+  const selectedQari = qariSelect.value;
+  document.querySelectorAll('.result-card').forEach((card) => {
+    const globalAyah = card.dataset.globalAyah;
+    const audioEl = card.querySelector('audio');
+    if (globalAyah && audioEl) {
+      audioEl.src = `${audioCdn}/${selectedQari}/${globalAyah}.mp3`;
+    }
+  });
+});
+
+function normalizeArabic(text) {
+  return text
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'ء')
+    .replace(/ئ/g, 'ء')
+    .replace(/ة/g, 'ه')
+    .trim();
+}
+
+function scoreMatch(verseText, queryWords, isArabic) {
+  const cleanVerse = isArabic ? normalizeArabic(verseText) : verseText.toLowerCase();
+  let score = 0;
+  queryWords.forEach((word) => {
+    if (cleanVerse.includes(word)) score += 1;
+  });
+  return score;
+}
+
+async function queryApi(searchPhrase, edition) {
+  const searchUrl = `${apiBase}/search/${encodeURIComponent(searchPhrase)}/all/${edition}`;
+  const response = await fetch(searchUrl);
+  if (response.status === 404) return [];
+  const data = await response.json();
+  return (data.code === 200 && data.data && data.data.matches) ? data.data.matches : [];
+}
+
+async function fetchAyahDetails(reference) {
+  const url = `${apiBase}/ayah/${reference}/editions/quran-simple-clean,en.sahih`;
+  const res = await fetch(url);
+  const data = await res.json();
+  if (data.code === 200 && data.data && data.data.length === 2) {
+    const ar = data.data[0];
+    const en = data.data[1];
+    return {
+      globalNumber: ar.number,
+      surahName: ar.surah.englishName,
+      surahNum: ar.surah.number,
+      ayahNum: ar.numberInSurah,
+      totalAyahs: ar.surah.numberOfAyahs,
+      juz: ar.juz,
+      page: ar.page,
+      arabic: ar.text,
+      english: en.text
+    };
+  }
+  return null;
+}
+
+function renderCardContent(card, item) {
+  const selectedQari = qariSelect.value;
+  card.dataset.globalAyah = item.globalNumber;
+  card.dataset.surahNum = item.surahNum;
+  card.dataset.ayahNum = item.ayahNum;
+  card.dataset.totalAyahs = item.totalAyahs;
+
+  const title = `${item.surahName} (${item.surahNum}:${item.ayahNum})`;
+
+  card.innerHTML = `
+    <div class="card-header">
+      <div>
+        <div class="surah-meta">${title}</div>
+        <div class="sub-meta">Juz ${item.juz} • Page ${item.page}</div>
+      </div>
+      <div class="nav-btns">
+        <button class="nav-btn copy-btn">📋 Copy</button>
+        <button class="nav-btn prev-btn" ${item.ayahNum <= 1 ? 'disabled' : ''}>← Prev</button>
+        <button class="nav-btn next-btn" ${item.ayahNum >= item.totalAyahs ? 'disabled' : ''}>Next →</button>
+      </div>
     </div>
+    <p class="arabic-text" dir="rtl">${item.arabic}</p>
+    <p class="english-text">${item.english}</p>
+    <audio controls preload="none" src="${audioCdn}/${selectedQari}/${item.globalNumber}.mp3"></audio>
+  `;
 
-    <div class="qari-row">
-      <label for="qariSelect">Reciter:</label>
-      <select id="qariSelect">
-        <option value="ar.alafasy">Mishary Alafasy</option>
-        <option value="ar.husary">Al-Husary</option>
-        <option value="ar.minshawi">Al-Minshawi</option>
-        <option value="ar.abdulbasitmurattal">Abdul Basit</option>
-      </select>
-    </div>
-  </div>
+  const copyBtn = card.querySelector('.copy-btn');
+  copyBtn.addEventListener('click', async () => {
+    const shareText = `${title}\n\n${item.arabic}\n\n"${item.english}"`;
+    try {
+      await navigator.clipboard.writeText(shareText);
+      copyBtn.textContent = '✔️ Copied';
+      setTimeout(() => { copyBtn.textContent = '📋 Copy'; }, 1500);
+    } catch {
+      statusDiv.textContent = 'Could not copy automatically.';
+    }
+  });
 
-  <div id="status">Tap the mic to recite or type a search above</div>
-  <div id="resultsContainer"></div>
+  card.querySelector('.prev-btn').addEventListener('click', () => navigateAyah(card, -1));
+  card.querySelector('.next-btn').addEventListener('click', () => navigateAyah(card, 1));
+}
 
-  <script src="app.js"></script>
-</body>
-</html>
+async function navigateAyah(card, delta) {
+  const surahNum = parseInt(card.dataset.surahNum, 10);
+  const targetAyah = parseInt(card.dataset.ayahNum, 10) + delta;
+  const totalAyahs = parseInt(card.dataset.totalAyahs, 10);
+
+  if (targetAyah < 1 || targetAyah > totalAyahs) return;
+
+  const metaEl = card.querySelector('.surah-meta');
+  metaEl.textContent = 'Loading...';
+
+  const updated = await fetchAyahDetails(`${surahNum}:${targetAyah}`);
+  if (updated) {
+    renderCardContent(card, updated);
+  }
+}
+
+async function findAyahs(query) {
+  try {
+    const isArabic = /[\u0600-\u06FF]/.test(query);
+    const cleanQuery = isArabic ? normalizeArabic(query) : query.trim().toLowerCase();
+    const edition = isArabic ? 'quran-simple-clean' : 'en.sahih';
+
+    let allMatches = await queryApi(cleanQuery, edition);
+    let usedFallback = false;
+
+    if (allMatches.length === 0) {
+      const words = cleanQuery.split(/\s+/).filter(w => w.length > 2);
+      for (let size = 3; size >= 2 && allMatches.length === 0; size--) {
+        for (let i = 0; i <= words.length - size; i++) {
+          const chunk = words.slice(i, i + size).join(' ');
+          const chunkMatches = await queryApi(chunk, edition);
+          if (chunkMatches.length > 0) {
+            allMatches = chunkMatches;
+            usedFallback = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (allMatches.length > 0) {
+      const queryWords = cleanQuery.split(/\s+/).filter(w => w.length > 1);
+      allMatches.sort((a, b) => scoreMatch(b.text, queryWords, isArabic) - scoreMatch(a.text, queryWords, isArabic));
+
+      const topMatches = allMatches.slice(0, 10);
+
+      const cardsData = await Promise.all(
+        topMatches.map((match) => fetchAyahDetails(`${match.surah.number}:${match.numberInSurah}`))
+      );
+
+      resultsContainer.innerHTML = '';
+      cardsData.filter(Boolean).forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'result-card';
+        renderCardContent(card, item);
+        resultsContainer.appendChild(card);
+      });
+
+      const totalCount = allMatches.length;
+      const prefix = usedFallback ? 'Best match first — found' : 'Found';
+      statusDiv.textContent = totalCount > 10
+        ? `${prefix} top 10 of ${totalCount} verses:`
+        : `${prefix} ${totalCount} matching verse${totalCount > 1 ? 's' : ''}:`;
+    } else {
+      statusDiv.textContent = `Couldn't find a match for "${query}". Try different keywords.`;
+    }
+  } catch (error) {
+    statusDiv.textContent = 'Error details: ' + error.message;
+  }
+}
