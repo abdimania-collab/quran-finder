@@ -50,7 +50,16 @@ function normalizeArabic(text) {
     .replace(/ى/g, 'ي')
     .replace(/ؤ/g, 'ء')
     .replace(/ئ/g, 'ء')
+    .replace(/ة/g, 'ه')
     .trim();
+}
+
+async function queryApi(searchPhrase, apiBase) {
+  const searchUrl = `${apiBase}/search/${encodeURIComponent(searchPhrase)}/all/quran-simple-clean`;
+  const response = await fetch(searchUrl);
+  if (response.status === 404) return [];
+  const data = await response.json();
+  return (data.code === 200 && data.data && data.data.matches) ? data.data.matches : [];
 }
 
 async function findAyahs(query) {
@@ -59,18 +68,26 @@ async function findAyahs(query) {
     const apiBase = ['https:/', 'api.alquran.cloud', 'v1'].join('/');
     const audioBase = ['https:/', 'cdn.islamic.network', 'quran', 'audio', '128', 'ar.alafasy'].join('/');
 
-    const searchUrl = `${apiBase}/search/${encodeURIComponent(cleanQuery)}/all/quran-simple-clean`;
-    const response = await fetch(searchUrl);
+    let allMatches = await queryApi(cleanQuery, apiBase);
+    let usedFallback = false;
 
-    if (response.status === 404) {
-      statusDiv.textContent = `Heard "${query}", couldn't find exact match. Try reciting 4–6 words.`;
-      return;
+    // Fallback: if full phrase fails, try shorter 3-word and 2-word chunks
+    if (allMatches.length === 0) {
+      const words = cleanQuery.split(/\s+/).filter(w => w.length > 2);
+      for (let size = 3; size >= 2 && allMatches.length === 0; size--) {
+        for (let i = 0; i <= words.length - size; i++) {
+          const chunk = words.slice(i, i + size).join(' ');
+          const chunkMatches = await queryApi(chunk, apiBase);
+          if (chunkMatches.length > 0) {
+            allMatches = chunkMatches;
+            usedFallback = true;
+            break;
+          }
+        }
+      }
     }
 
-    const data = await response.json();
-
-    if (data.code === 200 && data.data && data.data.matches.length > 0) {
-      const allMatches = data.data.matches;
+    if (allMatches.length > 0) {
       const topMatches = allMatches.slice(0, 10);
 
       const cardsData = await Promise.all(
@@ -104,11 +121,12 @@ async function findAyahs(query) {
       });
 
       const totalCount = allMatches.length;
+      const prefix = usedFallback ? 'Closest match' : 'Found';
       statusDiv.textContent = totalCount > 10
-        ? `Showing top 10 of ${totalCount} matching verses:`
-        : `Found ${totalCount} matching verse${totalCount > 1 ? 's' : ''}:`;
+        ? `${prefix}: showing top 10 of ${totalCount} verses:`
+        : `${prefix} ${totalCount} matching verse${totalCount > 1 ? 's' : ''}:`;
     } else {
-      statusDiv.textContent = `Heard "${query}", couldn't find exact match. Try reciting 4–6 words.`;
+      statusDiv.textContent = `Heard "${query}", couldn't find a match. Try reciting 4–6 words clearly.`;
     }
   } catch (error) {
     statusDiv.textContent = 'Error details: ' + error.message;
