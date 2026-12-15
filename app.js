@@ -59,7 +59,8 @@ function normalizeArabic(text) {
 async function findAyah(query) {
   try {
     const cleanQuery = normalizeArabic(query);
-    const searchUrl = 'https://alquran.cloud' + encodeURIComponent(cleanQuery) + '/all/quran-simple-clean';
+    const apiBase = ['https:/', 'api.alquran.cloud', 'v1'].join('/');
+    const searchUrl = `${apiBase}/search/${encodeURIComponent(cleanQuery)}/all/quran-simple-clean`;
     const response = await fetch(searchUrl);
 
     if (response.status === 404) {
@@ -74,7 +75,7 @@ async function findAyah(query) {
       const surahNum = match.surah.number;
       const ayahNum = match.numberInSurah;
 
-      const transUrl = 'https://alquran.cloud' + surahNum + ':' + ayahNum + '/en.sahih';
+      const transUrl = `${apiBase}/ayah/${surahNum}:${ayahNum}/en.sahih`;
       const transRes = await fetch(transUrl);
       const transData = await transRes.json();
 
